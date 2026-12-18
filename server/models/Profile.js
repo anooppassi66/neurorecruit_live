@@ -75,8 +75,6 @@ const profileSchema = new mongoose.Schema({
   },
   // Recruiter talent pool profile id for this resume (from the recruiter API)
   resumeProfileId: { type: Number },
-  // The resume was saved while the recruiter API was down and still has to be sent
-  resumeSyncPending: { type: Boolean },
 
   // Activity (optional, can be calculated)
   applicationsSent: { type: Number, default: 0 },

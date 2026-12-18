@@ -1,21 +1,11 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
 const Profile = require('../models/Profile');
 const auth = require('../middleware/auth');
-const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
 const dotenv = require('dotenv');
 dotenv.config();
 
 const router = express.Router();
-
-// No explicit access keys: the SDK resolves credentials from the default provider chain
-// (IAM role on EC2/ECS/Lambda, or the shared AWS profile locally).
-const awsConfig = {
-  region: process.env.AWS_REGION || 'us-east-1',
-};
-
-const s3 = new S3Client(awsConfig);
 
 const RECRUITER_API = process.env.RECRUITER_API_URL || 'https://recruit.neurocruit.ai/api/internal';
 
@@ -79,11 +69,6 @@ async function sendResumeToRecruiterApi(user, { buffer, mimetype, originalname }
   }
 }
 
-// Down means unreachable, or a 5xx that is not a setup problem: keep the file and send it later
-function isRecruiterApiDown(api) {
-  return !api || (api.status >= 500 && api.data.code !== 'SERVICE_KEY_NOT_CONFIGURED');
-}
-
 // Copy the API's profileFill onto a profile update. Empty values are skipped so
 // they don't wipe what the candidate already entered.
 function applyProfileFill(update, { profileFill, profileId }) {
@@ -94,48 +79,6 @@ function applyProfileFill(update, { profileFill, profileId }) {
   }
   update.resumeProfileId = profileId;
 }
-
-// Send the resumes that were saved while the recruiter API was down
-async function retryPendingResumes() {
-  const pending = await Profile.find({ resumeSyncPending: true, 'resume.filename': { $exists: true } })
-    .populate('user')
-    .limit(20);
-
-  for (const profile of pending) {
-    if (!profile.user) continue;
-    const { filename, mimetype, originalName, uploadDate } = profile.resume;
-
-    const object = await s3.send(new GetObjectCommand({
-      Bucket: process.env.AWS_S3_BUCKET || 'neuro-resumes',
-      Key: filename
-    }));
-    const buffer = Buffer.from(await object.Body.transformToByteArray());
-
-    const api = await sendResumeToRecruiterApi(
-      profile.user, { buffer, mimetype, originalname: originalName }, uploadDate
-    );
-    const code = api?.data.code;
-    const final = api && (api.ok || code === 'NO_CHANGES' ||
-      (RESUME_API_MESSAGES[code] && code !== 'CONCURRENT_UPLOAD' && code !== 'RATE_LIMITED'));
-    if (!final) {
-      // Down, busy or misconfigured: stop and try again next round
-      if (api) console.error('Pending resume retry stopped:', api.status, api.data);
-      return;
-    }
-    if (!api.ok && code !== 'NO_CHANGES') {
-      console.error(`Pending resume for user ${profile.user._id} was refused:`, api.status, api.data);
-    }
-
-    const update = { resumeSyncPending: false };
-    if (api.ok) applyProfileFill(update, api.data);
-    // Match the file, so a newer upload or a delete in the meantime is left alone
-    await Profile.updateOne({ _id: profile._id, 'resume.filename': filename }, update);
-  }
-}
-
-setInterval(() => {
-  retryPendingResumes().catch(err => console.error('Pending resume retry failed:', err.message));
-}, 10 * 60 * 1000);
 
 // Get user profile
 router.get('/', auth, async (req, res) => {
@@ -164,48 +107,34 @@ router.put('/', auth, async (req, res) => {
   }
 });
 
-// Upload resume: send it to the recruiter talent pool, keep the file in S3,
-// and fill the profile with the fields the recruiter API read from it
+// Upload resume: send it to the recruiter talent pool and fill the profile with
+// the fields the recruiter API read from it. The file itself is not kept here.
 router.post('/resume', auth, uploadResume, async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
 
-    const { buffer, originalname, mimetype, size } = req.file;
+    const { originalname, mimetype, size } = req.file;
     const uploadDate = new Date();
 
     const api = await sendResumeToRecruiterApi(req.user, req.file, uploadDate);
-    const apiDown = isRecruiterApiDown(api);
     const noChanges = api?.data.code === 'NO_CHANGES';
 
-    if (!apiDown && !api.ok && !noChanges) {
-      const message = RESUME_API_MESSAGES[api.data.code];
+    if (!api?.ok && !noChanges) {
+      const message = RESUME_API_MESSAGES[api?.data.code];
+      // Unreachable, down, or a setup problem
       if (!message) {
-        console.error('Recruiter API resume upload failed:', api.status, api.data);
+        if (api) console.error('Recruiter API resume upload failed:', api.status, api.data);
         return res.status(500).json({ message: RESUME_ERROR });
       }
       if (api.retryAfter) res.set('Retry-After', api.retryAfter);
       return res.status(api.status).json({ message, code: api.data.code });
     }
 
-    const key = `resumes/${req.user._id}-${Date.now()}${path.extname(originalname)}`;
+    // With no stored file, filename is the original name; the resume page shows the resume when it is set
+    const resumeData = { filename: originalname, originalName: originalname, mimetype, size, uploadDate };
 
-    // Upload to S3
-    await s3.send(new PutObjectCommand({
-      Bucket: process.env.AWS_S3_BUCKET || 'neuro-resumes',
-      Key: key,
-      Body: buffer,
-      ContentType: mimetype
-    }));
-
-    const region = process.env.AWS_REGION || 'us-east-1';
-    const bucket = process.env.AWS_S3_BUCKET || 'neuro-resumes';
-    const url = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
-
-    const resumeData = { filename: key, url, originalName: originalname, mimetype, size, uploadDate };
-
-    // While the API is down, retryPendingResumes sends the file later
-    const profileUpdate = { resume: resumeData, resumeSyncPending: apiDown };
-    if (api?.ok) applyProfileFill(profileUpdate, api.data);
+    const profileUpdate = { resume: resumeData };
+    if (api.ok) applyProfileFill(profileUpdate, api.data);
 
     const profile = await Profile.findOneAndUpdate(
       { user: req.user._id },
@@ -213,16 +142,14 @@ router.post('/resume', auth, uploadResume, async (req, res) => {
       { new: true, upsert: true }
     );
 
-    let message = 'Resume uploaded and profile updated.';
-    if (noChanges) message = 'This resume is already on your profile.';
-    if (apiDown) message = "Resume uploaded. We'll fill in your profile from it shortly.";
+    const message = noChanges ? 'This resume is already on your profile.' : 'Resume uploaded and profile updated.';
     res.json({ message, profile });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
 
-// Delete resume: remove it from the recruiter talent pool first, then from S3 and the profile
+// Delete resume: remove it from the recruiter talent pool first, then from the profile
 router.delete('/resume', auth, async (req, res) => {
   try {
     const apiRes = await fetch(`${RECRUITER_API}/candidate-resumes/${req.user._id}`, {
@@ -236,20 +163,9 @@ router.delete('/resume', auth, async (req, res) => {
       return res.status(500).json({ message: RESUME_ERROR });
     }
 
-    const profile = await Profile.findOne({ user: req.user._id });
-    if (profile?.resume?.filename) {
-      try {
-        await s3.send(new DeleteObjectCommand({
-          Bucket: process.env.AWS_S3_BUCKET || 'neuro-resumes',
-          Key: profile.resume.filename
-        }));
-      } catch (err) {
-        console.error('S3 delete failed:', err.message);
-      }
-    }
     const updated = await Profile.findOneAndUpdate(
       { user: req.user._id },
-      { $unset: { resume: 1, resumeProfileId: 1, resumeSyncPending: 1 } },
+      { $unset: { resume: 1, resumeProfileId: 1 } },
       { new: true }
     );
     res.json({ message: 'Resume deleted successfully', profile: updated });
