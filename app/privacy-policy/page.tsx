@@ -1,158 +1,224 @@
-import type { Metadata } from "next";
+import type { Metadata } from "next"
+import Link from "next/link"
+import LegalPage, { ContactEmail, LEGAL, type LegalSection } from "@/components/legal-page"
 
 export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "Learn how we collect, use, and protect your personal information.",
-};
+  title: "Privacy Policy – Neurocruit",
+  description: "How Neurocruit collects, uses, shares and protects your personal information.",
+}
 
-const sections = [
-  {
-    id: "introduction",
-    title: "Introduction",
-    content: `We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website or use our services.
-
-Please read this policy carefully. If you disagree with its terms, please discontinue use of our services. We reserve the right to make changes to this policy at any time, and we'll alert you about significant changes by updating the date at the top of this policy.`,
-  },
+const sections: LegalSection[] = [
   {
     id: "information-we-collect",
-    title: "Information We Collect",
-    content: `We may collect information about you in a variety of ways. The information we may collect includes:`,
-    list: [
-      {
-        label: "Personal Data",
-        detail:
-          "Personally identifiable information such as your name, email address, telephone number, and demographic information that you voluntarily give us when registering or when choosing to participate in various activities.",
-      },
-      {
-        label: "Derivative Data",
-        detail:
-          "Information our servers automatically collect when you access our website, such as your IP address, browser type, operating system, access times, and pages viewed directly before and after accessing the site.",
-      },
-      {
-        label: "Financial Data",
-        detail:
-          "Financial information, such as data related to your payment method (e.g., valid credit card number, card brand, expiration date) that we may collect when you purchase or order from us. We store only very limited financial information.",
-      },
-      {
-        label: "Device Data",
-        detail:
-          "Device information such as your mobile device ID, model, manufacturer, and information about the location of your device, if you access the services from a mobile device.",
-      },
-    ],
+    title: "Information we collect",
+    content: (
+      <>
+        <p><strong>Information you give us.</strong></p>
+        <ul>
+          <li><strong>Account details:</strong> your name, email address and password. We store your password only in hashed form, so we cannot read it.</li>
+          <li><strong>Profile details:</strong> what you add to your profile, such as your headline, location, phone number, date of birth, nationality, LinkedIn and portfolio links, professional summary, languages, skills, work experience, education, projects and job preferences (desired role, expected salary, preferred locations and availability).</li>
+          <li><strong>Your resume:</strong> the file you upload and the information in it.</li>
+          <li><strong>Recruiter details:</strong> if you use Neurocruit as a recruiter, your name, email address, contact details and the jobs you post.</li>
+          <li><strong>Messages to us:</strong> anything you send when you contact us.</li>
+        </ul>
+        <p><strong>Information collected automatically.</strong></p>
+        <ul>
+          <li><strong>Usage and device data:</strong> your IP address, browser and device type, and the pages you visit. Our servers log this, and we use Vercel Web Analytics, which counts page visits without using cookies.</li>
+          <li><strong>Local storage:</strong> to keep you signed in, we save a sign-in token and basic account details in your browser&apos;s local storage. They are removed when you sign out. We do not use advertising or tracking cookies.</li>
+        </ul>
+      </>
+    ),
   },
   {
-    id: "use-of-information",
-    title: "Use of Your Information",
-    content: `Having accurate information about you permits us to provide you with a smooth, efficient, and customised experience. Specifically, we may use information collected about you to:`,
-    list: [
-      { detail: "Create and manage your account." },
-      { detail: "Process transactions and send you related information." },
-      { detail: "Send administrative information, such as updates, security alerts, and support messages." },
-      { detail: "Respond to your comments and questions and provide customer service." },
-      { detail: "Send you marketing and promotional communications (with your consent)." },
-      { detail: "Monitor and analyse usage and trends to improve your experience." },
-      { detail: "Notify you of updates to our products and services." },
-      { detail: "Prevent fraudulent transactions and monitor against theft." },
-    ],
+    id: "how-we-use-information",
+    title: "How we use your information",
+    content: (
+      <>
+        <p>We use your information to:</p>
+        <ul>
+          <li>create and manage your account and keep you signed in;</li>
+          <li>read your resume automatically and fill in your profile from it;</li>
+          <li>match you with jobs and show you how well you fit them;</li>
+          <li>make your profile and resume available to recruiters (see the next section);</li>
+          <li>send you service emails, such as verification codes and password reset codes;</li>
+          <li>keep Neurocruit secure and prevent fraud and misuse;</li>
+          <li>understand how Neurocruit is used, fix problems and improve the service;</li>
+          <li>meet our legal obligations.</li>
+        </ul>
+        <p>We do not sell your personal information.</p>
+      </>
+    ),
   },
   {
-    id: "disclosure",
-    title: "Disclosure of Your Information",
-    content: `We may share information we have collected about you in certain situations. Your information may be disclosed as follows:`,
-    list: [
-      {
-        label: "By Law or to Protect Rights",
-        detail:
-          "If we believe the release of information about you is necessary to respond to legal process, to investigate or remedy potential violations of our policies, or to protect the rights, property, and safety of others.",
-      },
-      {
-        label: "Business Transfers",
-        detail:
-          "We may share or transfer your information in connection with, or during negotiations of, any merger, sale of company assets, financing, or acquisition of all or a portion of our business.",
-      },
-      {
-        label: "Third-Party Service Providers",
-        detail:
-          "We may share your information with third parties that perform services for us or on our behalf, including payment processing, data analysis, email delivery, hosting services, and customer service.",
-      },
-      {
-        label: "With Your Consent",
-        detail: "We may disclose your personal information for any other purpose with your consent.",
-      },
-    ],
+    id: "sharing-with-recruiters",
+    title: "How your resume is shared with recruiters",
+    content: (
+      <>
+        <p>
+          Neurocruit connects job seekers with recruiters. When you upload a resume, we send it to the Neurocruit
+          recruiter platform, where it is read automatically and added to our talent pool. Recruiters registered on
+          Neurocruit can then search the talent pool and view your resume and profile details.
+        </p>
+        <p>
+          When you upload a new resume, it replaces the previous one. When you delete your resume, we remove it from
+          the talent pool so recruiters can no longer find it. In some cases we keep a copy, hidden from recruiters,
+          for a limited time so our team can review it, for example to resolve a suspected duplicate or misuse.
+        </p>
+        <p>
+          Recruiters decide for themselves whom to contact, interview or hire. A recruiter who downloads or copies your
+          details is responsible for how they use them.
+        </p>
+      </>
+    ),
   },
   {
-    id: "cookies",
-    title: "Cookies and Tracking Technologies",
-    content: `We may use cookies, web beacons, tracking pixels, and other tracking technologies on our website to help customise the site and improve your experience. When you access our website, your personal information is not collected through the use of tracking technology.
-
-Most browsers are set to accept cookies by default. You can remove or reject cookies, but be aware that such action could affect the availability and functionality of our website. You may also opt out of interest-based advertising by visiting the Digital Advertising Alliance or the Network Advertising Initiative opt-out pages.`,
+    id: "automated-processing",
+    title: "Automated processing and AI",
+    content: (
+      <>
+        <p>
+          We use automated tools, including AI, to read resumes, fill in profile fields and suggest matches between
+          candidates and jobs. These results can contain mistakes, so please check your profile after uploading a
+          resume and correct anything that is wrong.
+        </p>
+        <p>
+          Matches are suggestions to help candidates and recruiters find each other. Neurocruit does not make hiring
+          decisions.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "service-providers",
+    title: "Service providers and other disclosures",
+    content: (
+      <>
+        <p>We share personal information with companies that run parts of Neurocruit for us, only as they need it to do so:</p>
+        <ul>
+          <li><strong>Cloud hosting and storage:</strong> providers such as Amazon Web Services and Vercel host the Service and store its data, including resume files.</li>
+          <li><strong>Email delivery:</strong> a provider that sends our verification and password reset emails.</li>
+          <li><strong>AI services:</strong> providers that read resumes on our behalf.</li>
+        </ul>
+        <p>We may also disclose information:</p>
+        <ul>
+          <li>when the law requires it, or to protect the rights, property or safety of our users, the public or Neurocruit;</li>
+          <li>as part of a merger, acquisition, financing or sale of all or part of our business;</li>
+          <li>with your consent.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "retention",
+    title: "How long we keep your information",
+    content: (
+      <p>
+        We keep your account and profile while your account is open. You can delete your resume at any time from the
+        Resume page. When you ask us to delete your account, we delete or anonymise your personal information unless
+        the law requires us to keep it longer. Verification and password reset codes expire after a few minutes.
+      </p>
+    ),
   },
   {
     id: "security",
-    title: "Security of Your Information",
-    content: `We use administrative, technical, and physical security measures to help protect your personal information. While we have taken reasonable steps to secure the personal information you provide to us, please be aware that despite our efforts, no security measures are perfect or impenetrable, and no method of data transmission can be guaranteed against any interception or other type of misuse.
-
-Any information disclosed online is vulnerable to interception and misuse by unauthorised parties. Therefore, we cannot guarantee complete security if you provide personal information.`,
-  },
-  {
-    id: "data-retention",
-    title: "Data Retention",
-    content: `We will only keep your personal information for as long as it is necessary for the purposes set out in this privacy policy, unless a longer retention period is required or permitted by law (such as tax, accounting or other legal requirements).
-
-When we have no ongoing legitimate business need to process your personal information, we will either delete or anonymise it, or, if this is not possible (for example, because your personal information has been stored in backup archives), then we will securely store your personal information and isolate it from any further processing until deletion is possible.`,
+    title: "Security",
+    content: (
+      <p>
+        We protect your information with technical and organisational measures, including encrypted connections,
+        hashed passwords and access controls. No system is completely secure, so we cannot guarantee the security of
+        your information. If you think your account has been compromised, change your password and contact us.
+      </p>
+    ),
   },
   {
     id: "your-rights",
-    title: "Your Privacy Rights",
-    content: `Depending on your location, you may have the following rights regarding your personal information:`,
-    list: [
-      { label: "Right to Access", detail: "The right to request copies of your personal data." },
-      {
-        label: "Right to Rectification",
-        detail: "The right to request correction of information you believe is inaccurate or incomplete.",
-      },
-      {
-        label: "Right to Erasure",
-        detail: "The right to request that we erase your personal data, under certain conditions.",
-      },
-      {
-        label: "Right to Restrict Processing",
-        detail: "The right to request that we restrict the processing of your personal data.",
-      },
-      {
-        label: "Right to Data Portability",
-        detail: "The right to request that we transfer the data we have collected to another organisation, or directly to you.",
-      },
-      {
-        label: "Right to Object",
-        detail: "The right to object to our processing of your personal data, under certain conditions.",
-      },
-    ],
+    title: "Your rights and choices",
+    content: (
+      <>
+        <p>Depending on where you live, you may have the right to:</p>
+        <ul>
+          <li>access the personal information we hold about you and get a copy of it;</li>
+          <li>correct information that is wrong or incomplete;</li>
+          <li>delete your information;</li>
+          <li>object to or restrict how we use your information;</li>
+          <li>withdraw your consent, where we rely on it;</li>
+          <li>complain to your local data protection authority.</li>
+        </ul>
+        <p>
+          You can edit your profile and upload or delete your resume yourself at any time. For anything else, including
+          deleting your account, email us at <ContactEmail />. We may need to confirm your identity before acting on
+          your request.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "international-transfers",
+    title: "International transfers",
+    content: (
+      <p>
+        Our service providers may store and process your information in countries other than the one you live in,
+        including the United States. Where the law requires it, we use appropriate safeguards for these transfers.
+      </p>
+    ),
   },
   {
     id: "children",
-    title: "Children's Privacy",
-    content: `Our services are not directed to individuals under the age of 13. We do not knowingly collect personal information from children under 13. If you become aware that a child has provided us with personal information, please contact us. If we become aware that we have collected personal information from a child under age 13 without verification of parental consent, we take steps to remove that information from our servers.`,
+    title: "Children",
+    content: (
+      <p>
+        Neurocruit is not intended for anyone under 16, and we do not knowingly collect personal information from
+        them. If you believe a child has given us personal information, contact us and we will delete it.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Changes to this policy",
+    content: (
+      <p>
+        We may update this policy from time to time. When we do, we will change the &quot;Last updated&quot; date
+        above, and if the changes are significant we will let you know by email or on the site.
+      </p>
+    ),
   },
   {
     id: "contact",
-    title: "Contact Us",
-    content: `If you have questions or comments about this Privacy Policy, please contact us at:`,
-    contact: {
-      company: "Your Company Name",
-      address: "123 Business Street, Suite 100",
-      city: "New York, NY 10001",
-      email: "privacy@yourcompany.com",
-      phone: "+1 (555) 000-0000",
-    },
+    title: "Contact us",
+    content: (
+      <>
+        <p>If you have questions about this policy or how we handle your information, contact us:</p>
+        <p>
+          {LEGAL.company}
+          <br />
+          {LEGAL.address}
+          <br />
+          Email: <ContactEmail />
+        </p>
+      </>
+    ),
   },
-];
+]
 
 export default function PrivacyPolicyPage() {
-  const lastUpdated = "April 11, 2026";
-
   return (
-    <html><head><title>Home</title></head><body><h1>Hello World</h1><p>This is HTML from Node.js API</p> </body> </html>
-  );
+    <LegalPage
+      title="Privacy Policy"
+      lastUpdated="December 17, 2026"
+      intro={
+        <>
+          <p>
+            This Privacy Policy explains how {LEGAL.company} (&quot;Neurocruit&quot;, &quot;we&quot;, &quot;us&quot;)
+            collects, uses, shares and protects personal information when you use the Neurocruit website, the job
+            seeker app and the recruiter platform (together, the &quot;Service&quot;).
+          </p>
+          <p>
+            By using the Service, you agree to this policy and to our{" "}
+            <Link href="/terms">Terms &amp; Conditions</Link>. If you do not agree, please do not use the Service.
+          </p>
+        </>
+      }
+      sections={sections}
+    />
+  )
 }

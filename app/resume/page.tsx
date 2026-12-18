@@ -64,20 +64,19 @@ export default function ResumePage() {
     if (!file) return
 
     setIsUploading(true)
+    setError('')
     const formData = new FormData()
     formData.append('resume', file)
 
     try {
       const token = localStorage.getItem('token')
-      const response = await fetch(`${API_BASE}/api/profile/resume`, {
+      const data = await apiFetch<any>(`${API_BASE}/api/profile/resume`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`
         },
         body: formData
-      })
-      if (!response.ok) throw new Error('Upload failed')
-      const data = await response.json()
+      }, { showError: false })
       setProfile(data.profile)
     } catch (err: any) {
       setError(err?.message || 'Failed to upload resume')
@@ -90,16 +89,15 @@ export default function ResumePage() {
   }
 
   const handleDeleteResume = async () => {
+    setError('')
     try {
       const token = localStorage.getItem('token')
-      const response = await fetch(`${API_BASE}/api/profile/resume`, {
+      const data = await apiFetch<any>(`${API_BASE}/api/profile/resume`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`
         }
-      })
-      if (!response.ok) throw new Error('Delete failed')
-      const data = await response.json()
+      }, { showError: false })
       setProfile(data.profile)
     } catch (err: any) {
       setError(err?.message || 'Failed to delete resume')

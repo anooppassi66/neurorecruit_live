@@ -3,10 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const Profile = require('../models/Profile');
 const auth = require('../middleware/auth');
-const { S3Client, PutObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
-const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedrock-runtime');
-const pdfParse = require('pdf-parse');
-const mammoth = require('mammoth');
+const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -19,9 +16,8 @@ const awsConfig = {
 };
 
 const s3 = new S3Client(awsConfig);
-const bedrock = new BedrockRuntimeClient(awsConfig);
 
-const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID || 'anthropic.claude-3-5-sonnet-20241022-v2:0';
+const RECRUITER_API = process.env.RECRUITER_API_URL || 'https://recruit.neurocruit.ai/api/internal';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -36,77 +32,110 @@ const upload = multer({
   }
 });
 
-async function extractText(buffer, mimetype) {
-  if (mimetype === 'application/pdf') {
-    const result = await pdfParse(buffer);
-    return result.text;
+// What to show the candidate for each recruiter API error code. Other codes are
+// bugs or setup problems: log them and show RESUME_ERROR.
+const RESUME_API_MESSAGES = {
+  NEEDS_REVIEW: 'We found an existing profile with these details. Our team will review it.',
+  OWNED_BY_OTHER_CANDIDATE: 'This resume is linked to another account. Contact support.',
+  CONCURRENT_UPLOAD: 'An upload is already in progress. Please try again.',
+  UNSUPPORTED_FILE: 'Please upload a PDF, DOCX or DOC file.',
+  LIMIT_FILE_SIZE: 'The file must be 10 MB or smaller.',
+  NO_TEXT: "We couldn't read this file. Is it a scanned image? Try a text PDF.",
+  MISSING_FIELDS: 'Your resume needs your name and an email or phone number.',
+  RATE_LIMITED: 'Too many uploads. Please try again in a few minutes.'
+};
+const RESUME_ERROR = 'Something went wrong. Please try again later.';
+
+// Run multer here so a file it refuses gets the same messages as the recruiter API's
+const uploadResume = (req, res, next) => upload.single('resume')(req, res, err => {
+  if (!err) return next();
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ message: RESUME_API_MESSAGES.LIMIT_FILE_SIZE, code: err.code });
   }
-  const result = await mammoth.extractRawText({ buffer });
-  return result.value;
+  if (err instanceof multer.MulterError) return res.status(400).json({ message: RESUME_ERROR });
+  res.status(415).json({ message: RESUME_API_MESSAGES.UNSUPPORTED_FILE, code: 'UNSUPPORTED_FILE' });
+});
+
+// Send a resume to the recruiter talent pool.
+// Returns { ok, status, data, retryAfter }, or null when the API can't be reached.
+async function sendResumeToRecruiterApi(user, { buffer, mimetype, originalname }, consentAt) {
+  const form = new FormData();
+  form.append('resume', new Blob([buffer], { type: mimetype }), originalname);
+  form.append('candidateUserId', String(user._id));
+  form.append('accountEmail', user.email);
+  form.append('consentAt', consentAt.toISOString());
+
+  try {
+    const apiRes = await fetch(`${RECRUITER_API}/candidate-resumes`, {
+      method: 'POST',
+      headers: { 'X-Service-Key': process.env.CANDIDATE_APP_SERVICE_KEY },
+      body: form
+    });
+    const data = await apiRes.json().catch(() => ({}));
+    return { ok: apiRes.ok, status: apiRes.status, data, retryAfter: apiRes.headers.get('retry-after') };
+  } catch (err) {
+    console.error('Recruiter API unreachable:', err.message);
+    return null;
+  }
 }
 
-async function parseResumeWithBedrock(text) {
-  const prompt = `Extract structured information from the following resume and return ONLY a valid JSON object. Use null for missing scalar fields and [] for missing arrays. Do not include any text outside the JSON.
-
-{
-  "fullName": "full name of the candidate",
-  "headline": "short professional headline (e.g. 'Senior Full Stack Developer')",
-  "location": "city and country",
-  "phone": "phone number with country code",
-  "dateOfBirth": "YYYY-MM-DD or null",
-  "linkedin": "full LinkedIn profile URL or null",
-  "portfolio": "portfolio or personal website URL or null",
-  "professionalSummary": "2–4 sentence professional summary paragraph",
-  "languages": [
-    { "language": "English", "proficiency": "Native" }
-  ],
-  "designTools": ["Figma", "Sketch", "Adobe XD"],
-  "technicalSkills": ["JavaScript", "React", "Node.js"],
-  "softSkills": ["Leadership", "Communication", "Problem Solving"],
-  "experience": [
-    {
-      "role": "Job title",
-      "company": "Company name",
-      "location": "City, Country",
-      "duration": "Jan 2021 – Mar 2024",
-      "summary": "Brief description of responsibilities and achievements"
-    }
-  ],
-  "education": [
-    {
-      "degree": "Bachelor of Science in Computer Science",
-      "institution": "University name",
-      "duration": "2016 – 2020",
-      "gpa": "3.8 or null",
-      "coursework": "Data Structures, Algorithms, Databases"
-    }
-  ],
-  "projects": [
-    {
-      "title": "Project name",
-      "description": "What the project does and your role",
-      "tags": ["React", "Node.js"],
-      "githubLink": "https://github.com/... or null",
-      "liveLink": "https://... or null"
-    }
-  ]
+// Down means unreachable, or a 5xx that is not a setup problem: keep the file and send it later
+function isRecruiterApiDown(api) {
+  return !api || (api.status >= 500 && api.data.code !== 'SERVICE_KEY_NOT_CONFIGURED');
 }
 
-Resume text:
-${text}`;
-
-  const command = new ConverseCommand({
-    modelId: BEDROCK_MODEL_ID,
-    messages: [{ role: 'user', content: [{ text: prompt }] }],
-    inferenceConfig: { maxTokens: 4096 }
-  });
-
-  const response = await bedrock.send(command);
-  const raw = response.output.message.content[0].text;
-  const jsonMatch = raw.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error('Could not extract JSON from Bedrock response');
-  return JSON.parse(jsonMatch[0]);
+// Copy the API's profileFill onto a profile update. Empty values are skipped so
+// they don't wipe what the candidate already entered.
+function applyProfileFill(update, { profileFill, profileId }) {
+  for (const [field, val] of Object.entries(profileFill || {})) {
+    if (val === null || val === undefined || val === '') continue;
+    if (Array.isArray(val) && val.length === 0) continue;
+    update[field] = val;
+  }
+  update.resumeProfileId = profileId;
 }
+
+// Send the resumes that were saved while the recruiter API was down
+async function retryPendingResumes() {
+  const pending = await Profile.find({ resumeSyncPending: true, 'resume.filename': { $exists: true } })
+    .populate('user')
+    .limit(20);
+
+  for (const profile of pending) {
+    if (!profile.user) continue;
+    const { filename, mimetype, originalName, uploadDate } = profile.resume;
+
+    const object = await s3.send(new GetObjectCommand({
+      Bucket: process.env.AWS_S3_BUCKET || 'neuro-resumes',
+      Key: filename
+    }));
+    const buffer = Buffer.from(await object.Body.transformToByteArray());
+
+    const api = await sendResumeToRecruiterApi(
+      profile.user, { buffer, mimetype, originalname: originalName }, uploadDate
+    );
+    const code = api?.data.code;
+    const final = api && (api.ok || code === 'NO_CHANGES' ||
+      (RESUME_API_MESSAGES[code] && code !== 'CONCURRENT_UPLOAD' && code !== 'RATE_LIMITED'));
+    if (!final) {
+      // Down, busy or misconfigured: stop and try again next round
+      if (api) console.error('Pending resume retry stopped:', api.status, api.data);
+      return;
+    }
+    if (!api.ok && code !== 'NO_CHANGES') {
+      console.error(`Pending resume for user ${profile.user._id} was refused:`, api.status, api.data);
+    }
+
+    const update = { resumeSyncPending: false };
+    if (api.ok) applyProfileFill(update, api.data);
+    // Match the file, so a newer upload or a delete in the meantime is left alone
+    await Profile.updateOne({ _id: profile._id, 'resume.filename': filename }, update);
+  }
+}
+
+setInterval(() => {
+  retryPendingResumes().catch(err => console.error('Pending resume retry failed:', err.message));
+}, 10 * 60 * 1000);
 
 // Get user profile
 router.get('/', auth, async (req, res) => {
@@ -135,12 +164,29 @@ router.put('/', auth, async (req, res) => {
   }
 });
 
-// Upload resume + parse into profile
-router.post('/resume', auth, upload.single('resume'), async (req, res) => {
+// Upload resume: send it to the recruiter talent pool, keep the file in S3,
+// and fill the profile with the fields the recruiter API read from it
+router.post('/resume', auth, uploadResume, async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
 
     const { buffer, originalname, mimetype, size } = req.file;
+    const uploadDate = new Date();
+
+    const api = await sendResumeToRecruiterApi(req.user, req.file, uploadDate);
+    const apiDown = isRecruiterApiDown(api);
+    const noChanges = api?.data.code === 'NO_CHANGES';
+
+    if (!apiDown && !api.ok && !noChanges) {
+      const message = RESUME_API_MESSAGES[api.data.code];
+      if (!message) {
+        console.error('Recruiter API resume upload failed:', api.status, api.data);
+        return res.status(500).json({ message: RESUME_ERROR });
+      }
+      if (api.retryAfter) res.set('Retry-After', api.retryAfter);
+      return res.status(api.status).json({ message, code: api.data.code });
+    }
+
     const key = `resumes/${req.user._id}-${Date.now()}${path.extname(originalname)}`;
 
     // Upload to S3
@@ -155,72 +201,11 @@ router.post('/resume', auth, upload.single('resume'), async (req, res) => {
     const bucket = process.env.AWS_S3_BUCKET || 'neuro-resumes';
     const url = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
 
-    const resumeData = { filename: key, url, originalName: originalname, mimetype, size, uploadDate: new Date() };
+    const resumeData = { filename: key, url, originalName: originalname, mimetype, size, uploadDate };
 
-    let profileUpdate = { resume: resumeData };
-    let parseError = null;
-
-    try {
-      const text = await extractText(buffer, mimetype);
-
-      if (!text || text.trim().length < 30) {
-        throw new Error('Could not extract readable text from the resume file');
-      }
-
-      const parsed = await parseResumeWithBedrock(text);
-
-      const set = (field, val) => {
-        if (val === null || val === undefined || val === '') return;
-        if (Array.isArray(val) && val.length === 0) return;
-        profileUpdate[field] = val;
-      };
-
-      set('fullName',            parsed.fullName);
-      set('headline',            parsed.headline);
-      set('location',            parsed.location);
-      set('phone',               parsed.phone);
-      set('dateOfBirth',         parsed.dateOfBirth);
-      set('linkedin',            parsed.linkedin);
-      set('portfolio',           parsed.portfolio);
-      set('professionalSummary', parsed.professionalSummary);
-      set('languages',           parsed.languages);
-      set('designTools',         parsed.designTools);
-      set('technicalSkills',     parsed.technicalSkills);
-      set('softSkills',          parsed.softSkills);
-
-      if (Array.isArray(parsed.experience) && parsed.experience.length > 0) {
-        profileUpdate.experience = parsed.experience.map(e => ({
-          role:     e.role     || '',
-          company:  e.company  || '',
-          location: e.location || '',
-          duration: e.duration || '',
-          summary:  e.summary  || '',
-        }));
-      }
-
-      if (Array.isArray(parsed.education) && parsed.education.length > 0) {
-        profileUpdate.education = parsed.education.map(e => ({
-          degree:      e.degree      || '',
-          institution: e.institution || '',
-          duration:    e.duration    || '',
-          gpa:         e.gpa         || '',
-          coursework:  e.coursework  || '',
-        }));
-      }
-
-      if (Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-        profileUpdate.projects = parsed.projects.map(p => ({
-          title:       p.title       || '',
-          description: p.description || '',
-          tags:        Array.isArray(p.tags) ? p.tags : [],
-          githubLink:  p.githubLink  || '',
-          liveLink:    p.liveLink    || '',
-        }));
-      }
-    } catch (err) {
-      parseError = err.message;
-      console.error('Resume parsing failed:', err.message);
-    }
+    // While the API is down, retryPendingResumes sends the file later
+    const profileUpdate = { resume: resumeData, resumeSyncPending: apiDown };
+    if (api?.ok) applyProfileFill(profileUpdate, api.data);
 
     const profile = await Profile.findOneAndUpdate(
       { user: req.user._id },
@@ -228,21 +213,29 @@ router.post('/resume', auth, upload.single('resume'), async (req, res) => {
       { new: true, upsert: true }
     );
 
-    res.json({
-      message: parseError
-        ? 'Resume uploaded. Parsing failed — some fields may be missing.'
-        : 'Resume uploaded and profile updated successfully.',
-      profile,
-      parseError: parseError || undefined
-    });
+    let message = 'Resume uploaded and profile updated.';
+    if (noChanges) message = 'This resume is already on your profile.';
+    if (apiDown) message = "Resume uploaded. We'll fill in your profile from it shortly.";
+    res.json({ message, profile });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
 
-// Delete resume
+// Delete resume: remove it from the recruiter talent pool first, then from S3 and the profile
 router.delete('/resume', auth, async (req, res) => {
   try {
+    const apiRes = await fetch(`${RECRUITER_API}/candidate-resumes/${req.user._id}`, {
+      method: 'DELETE',
+      headers: { 'X-Service-Key': process.env.CANDIDATE_APP_SERVICE_KEY }
+    });
+    const apiData = await apiRes.json().catch(() => ({}));
+    // NOT_FOUND: no resume was linked to this candidate, so there is nothing to remove there
+    if (!apiRes.ok && apiData.code !== 'NOT_FOUND') {
+      console.error('Recruiter API resume delete failed:', apiRes.status, apiData);
+      return res.status(500).json({ message: RESUME_ERROR });
+    }
+
     const profile = await Profile.findOne({ user: req.user._id });
     if (profile?.resume?.filename) {
       try {
@@ -256,7 +249,7 @@ router.delete('/resume', auth, async (req, res) => {
     }
     const updated = await Profile.findOneAndUpdate(
       { user: req.user._id },
-      { $unset: { resume: 1 } },
+      { $unset: { resume: 1, resumeProfileId: 1, resumeSyncPending: 1 } },
       { new: true }
     );
     res.json({ message: 'Resume deleted successfully', profile: updated });
