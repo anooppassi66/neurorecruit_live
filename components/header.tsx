@@ -98,7 +98,7 @@ export default function Header() {
               </DropdownMenu>
             ) : (
               !isHide && (
-                <Link href="/join-now">
+                <Link href="/signup">
                   <Button className="text-indigo-600 text-white font-medium">
                     Join Now
                   </Button>

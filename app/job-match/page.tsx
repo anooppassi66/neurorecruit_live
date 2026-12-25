@@ -31,7 +31,7 @@ export default function JobMatchPage() {
   useEffect(() => {
     const token = tokenFromStore || localStorage.getItem("token")
     if (!token) {
-      router.push("/join-now")
+      router.push("/login")
       return
     }
     fetchMatches(token, page)

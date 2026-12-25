@@ -30,7 +30,7 @@ export function SiteNavbar() {
             style={{ color: "#059669" }}>
             New Hire
           </Link> */}
-          <Link href="/join-now"
+          <Link href="/login"
             className="px-5 py-2 rounded-xl text-sm font-medium cursor-pointer transition-colors duration-200 hover:opacity-80"
             style={{ color: "#fff" }}>
             JOBSEEKER LOGIN

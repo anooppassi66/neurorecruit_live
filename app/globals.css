@@ -207,3 +207,44 @@
 .animate-pulse-glow {
   animation: pulse-glow 2s ease-in-out infinite;
 }
+
+/* Profile tagline: words rise into place, then a line draws under the highlight */
+@keyframes wordRise {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes underlineDraw {
+  to {
+    background-size: 100% 3px;
+  }
+}
+
+.animate-word-rise {
+  display: inline-block;
+  animation: wordRise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.animate-underline-draw {
+  padding-bottom: 4px;
+  background: linear-gradient(90deg, #4f46e5, #165dd3) no-repeat 0 100% / 0% 3px;
+  animation: underlineDraw 0.8s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-word-rise,
+  .animate-underline-draw {
+    animation: none;
+  }
+  .animate-underline-draw {
+    background-size: 100% 3px;
+  }
+}

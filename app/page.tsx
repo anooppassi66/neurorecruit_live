@@ -338,7 +338,7 @@ export default function Home() {
             Recruiter Signup
             <ArrowRightIcon className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
           </Link>
-          <Link href="/join-now"
+          <Link href="/signup"
             className="group inline-flex items-center gap-2.5 px-9 py-4 rounded-2xl text-base font-semibold text-white cursor-pointer transition-all duration-300 hover:shadow-[0_0_40px_rgba(124,58,237,0.4)] hover:-translate-y-0.5"
             style={{
               background: "#155dfc",

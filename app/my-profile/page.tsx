@@ -62,13 +62,13 @@ export default function MyProfilePage() {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     dispatch(logout())
-    router.push('/join-now')
+    router.push('/login')
   }
 
   const checkAuth = () => {
     const token = tokenFromStore || localStorage.getItem('token')
     if (!token) {
-      router.push('/join-now')
+      router.push('/login')
       return
     }
     setAuthChecked(true)
@@ -208,13 +208,13 @@ export default function MyProfilePage() {
   return (
     <>
       <Header />
-      <main className="min-h-screen bg-slate-50 px-4 py-8 md:px-6 lg:px-8">
+      <main className="min-h-screen bg-slate-50 px-4 pt-4 pb-8 md:px-6 lg:px-8">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
           <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 shadow-sm">
-            <div className="flex flex-col gap-6 px-6 py-6 md:flex-row md:items-center md:justify-between md:px-8 md:py-8">
+            <div className="flex flex-col gap-4 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6 md:py-5">
               <div className="flex flex-1 flex-col gap-4 md:flex-row md:items-center">
                 <div className="flex items-center gap-4">
-                  <Avatar className="h-20 w-20 ring-4 ring-white/20">
+                  <Avatar className="h-16 w-16 ring-4 ring-white/20">
                     <AvatarImage src="/placeholder-user.jpg" alt={profile.fullName || "User"} />
                     <AvatarFallback>{profile.fullName ? profile.fullName.split(' ').map((n: string) => n[0]).join('') : 'U'}</AvatarFallback>
                   </Avatar>
@@ -240,37 +240,37 @@ export default function MyProfilePage() {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-col items-start justify-between gap-4 md:items-end">
-                <div className="flex items-center space-x-2 bg-white/10 px-4 py-2 rounded-full border border-white/20">
-                  <Switch
-                    id="availability"
-                    checked={availability}
-                    onCheckedChange={handleToggleAvailability}
-                    className="data-[state=checked]:bg-green-400 data-[state=unchecked]:bg-slate-300"
-                  />
-                  <Label htmlFor="availability" className="text-white text-sm font-medium cursor-pointer">
-                    {availability ? "Available" : "Not available"}
-                  </Label>
+              <div className="flex flex-col items-start gap-3 md:max-w-[50%] md:items-end">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center space-x-2 bg-white/10 px-4 py-2 rounded-full border border-white/20">
+                    <Switch
+                      id="availability"
+                      checked={availability}
+                      onCheckedChange={handleToggleAvailability}
+                      className="data-[state=checked]:bg-green-400 data-[state=unchecked]:bg-slate-300"
+                    />
+                    <Label htmlFor="availability" className="text-white text-sm font-medium cursor-pointer">
+                      {availability ? "Available" : "Not available"}
+                    </Label>
+                  </div>
+                  <ActionDialogButton
+                    label="Edit Profile"
+                    title="Edit profile"
+                    description="Update your main profile details."
+                    className="inline-flex items-center gap-2 bg-white text-indigo-700 hover:bg-indigo-50"
+                    icon={<Edit3 className="h-4 w-4" />}
+                    onSave={(data) => updateProfile(data)}
+                    initialData={{
+                      fullName: profile.fullName,
+                      headline: profile.headline,
+                      location: profile.location
+                    }}
+                  >
+                    <EditProfileForm />
+                  </ActionDialogButton>
                 </div>
-                <ActionDialogButton
-                  label="Edit Profile"
-                  title="Edit profile"
-                  description="Update your main profile details."
-                  className="inline-flex items-center gap-2 bg-white text-indigo-700 hover:bg-indigo-50"
-                  icon={<Edit3 className="h-4 w-4" />}
-                  onSave={(data) => updateProfile(data)}
-                  initialData={{
-                    fullName: profile.fullName,
-                    headline: profile.headline,
-                    location: profile.location
-                  }}
-                >
-                  <EditProfileForm />
-                </ActionDialogButton>
-                <div className="flex flex-wrap gap-3 text-xs md:text-sm text-indigo-100/90">
-                  <span>Passionate product designer with 8+ years of experience creating user-centred digital experiences.</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs md:text-sm text-indigo-100/90">
+                <div className="flex items-center gap-3 text-xs md:text-sm text-indigo-100/90 md:justify-end">
+                  <span className="md:text-right">Passionate product designer with 8+ years of experience creating user-centred digital experiences.</span>
                   {/* <ActionDialogButton
                     label="LinkedIn"
                     title="LinkedIn profile"
@@ -301,6 +301,8 @@ export default function MyProfilePage() {
               </div>
             </div>
           </section>
+
+          <ProfileTagline />
 
           <section className="grid w-full items-start gap-6 grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div className="flex flex-col gap-6">
@@ -1784,6 +1786,29 @@ function EditProfileForm({ onSave, initialData }: { onSave?: (data: any) => void
         </DialogClose>
       </DialogFooter>
     </form>
+  )
+}
+
+// The words rise in one after another, then a line draws under the second sentence.
+function ProfileTagline() {
+  const first = "More Than a Job Search.".split(" ")
+  const second = "A Smarter Path to Your Next Opportunity.".split(" ")
+  const word = (text: string, i: number, last: boolean) => (
+    <Fragment key={i}>
+      <span className="animate-word-rise" style={{ animationDelay: `${i * 80}ms` }}>{text}</span>
+      {!last && " "}
+    </Fragment>
+  )
+  return (
+    <p className="text-center text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">
+      <span className="sr-only">More Than a Job Search. A Smarter Path to Your Next Opportunity.</span>
+      <span aria-hidden="true">
+        {first.map((w, i) => word(w, i, false))}
+        <span className="animate-underline-draw text-[#165DD3]" style={{ animationDelay: `${(first.length + second.length) * 80 + 300}ms` }}>
+          {second.map((w, i) => word(w, first.length + i, i === second.length - 1))}
+        </span>
+      </span>
+    </p>
   )
 }
 

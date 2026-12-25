@@ -24,7 +24,7 @@ export default function ResumePage() {
   useEffect(() => {
     const token = tokenFromStore || localStorage.getItem('token')
     if (!token) {
-      router.push('/join-now')
+      router.push('/login')
       return
     }
     setAuthChecked(true)
@@ -35,7 +35,7 @@ export default function ResumePage() {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     dispatch(logout())
-    router.push('/join-now')
+    router.push('/login')
   }
 
   const fetchProfile = async () => {

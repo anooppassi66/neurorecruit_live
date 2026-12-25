@@ -6,6 +6,7 @@ const authRoutes = require('./routes/auth');
 const profileRoutes = require('./routes/profile');
 const recruiterRoutes = require('./routes/recruiter');
 const jobRoutes = require('./routes/jobs');
+const scheduleOldJobCleanup = require('./cron/delete-old-jobs');
 
 dotenv.config();
 
@@ -24,6 +25,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/recruiter', recruiterRoutes);
 app.use('/api/jobs', jobRoutes);
+
+scheduleOldJobCleanup();
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
