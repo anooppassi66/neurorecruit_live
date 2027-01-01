@@ -1,0 +1,15 @@
+# Local PostgreSQL for the community service: `docker compose up -d`
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: neurocruit
+      POSTGRES_PASSWORD: neurocruit
+      POSTGRES_DB: neurocruit_community
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation"
 import { useDispatch, useSelector } from "react-redux"
 import { Eye, EyeOff } from "lucide-react"
 import { apiFetch } from "@/lib/api"
+import { PoweredBy } from "@/components/powered-by"
 import { API_BASE } from "@/lib/config"
 import { setCredentials, logout } from "@/store/authSlice"
 import type { RootState } from "@/store"
@@ -33,7 +34,7 @@ export const LINK = "font-semibold text-[#165DD3] hover:underline"
 const FIELD =
   "w-full h-12 px-3.5 rounded-[10px] border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-[#165DD3] focus:shadow-[0_0_0_4px_rgba(22,93,211,0.12)]"
 
-function isTokenValid(token: string): boolean {
+export function isTokenValid(token: string): boolean {
   try {
     const payload = JSON.parse(atob(token.split(".")[1]))
     return payload.exp * 1000 > Date.now()
@@ -50,7 +51,10 @@ export function postAuth(path: string, body: object, toastId: string) {
   }, { toastId })
 }
 
-// Sends a signed-in visitor on to their profile and clears an expired token.
+// Where each account type lands after signing in
+export const homeFor = (user: { role?: string } | null) => (user?.role === "community" ? "/technical-posts" : "/my-profile")
+
+// Sends a signed-in visitor on to their home page and clears an expired token.
 // Returns the function that stores a new session after login or signup.
 export function useAuthSession() {
   const router = useRouter()
@@ -61,7 +65,7 @@ export function useAuthSession() {
     const token = tokenFromStore || localStorage.getItem("token")
     if (!token) return
     if (isTokenValid(token)) {
-      router.push("/my-profile")
+      router.push(homeFor(JSON.parse(localStorage.getItem("user") || "null")))
     } else {
       localStorage.removeItem("token")
       localStorage.removeItem("user")
@@ -73,7 +77,7 @@ export function useAuthSession() {
     dispatch(setCredentials({ token: data.token, user: data.user }))
     localStorage.setItem("token", data.token)
     localStorage.setItem("user", JSON.stringify(data.user))
-    router.push("/my-profile")
+    router.push(homeFor(data.user))
   }
 }
 
@@ -161,7 +165,8 @@ export function AuthShell({ navAction, children }: {
         </div>
       </div>
 
-      <footer className="text-center text-xs text-slate-500 pb-5">
+      <footer className="flex flex-col items-center gap-2 text-center text-xs text-slate-500 pb-5">
+        <PoweredBy />
         © {new Date().getFullYear()} Neurocruit. All rights reserved.
       </footer>
     </div>

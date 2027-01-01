@@ -2,12 +2,9 @@ const express = require('express');
 const multer = require('multer');
 const Profile = require('../models/Profile');
 const auth = require('../middleware/auth');
-const dotenv = require('dotenv');
-dotenv.config();
+const { RECRUITER_API, deleteCandidateResume } = require('../utils/recruiter');
 
 const router = express.Router();
-
-const RECRUITER_API = process.env.RECRUITER_API_URL || 'https://recruit.neurocruit.ai/api/internal';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -152,14 +149,7 @@ router.post('/resume', auth, uploadResume, async (req, res) => {
 // Delete resume: remove it from the recruiter talent pool first, then from the profile
 router.delete('/resume', auth, async (req, res) => {
   try {
-    const apiRes = await fetch(`${RECRUITER_API}/candidate-resumes/${req.user._id}`, {
-      method: 'DELETE',
-      headers: { 'X-Service-Key': process.env.CANDIDATE_APP_SERVICE_KEY }
-    });
-    const apiData = await apiRes.json().catch(() => ({}));
-    // NOT_FOUND: no resume was linked to this candidate, so there is nothing to remove there
-    if (!apiRes.ok && apiData.code !== 'NOT_FOUND') {
-      console.error('Recruiter API resume delete failed:', apiRes.status, apiData);
+    if (!(await deleteCandidateResume(req.user._id))) {
       return res.status(500).json({ message: RESUME_ERROR });
     }
 

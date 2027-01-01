@@ -7,6 +7,7 @@ import { AuthShell, CardHeading, Field, FormError, LINK, PasswordField, SubmitBu
 export default function SignupPage() {
   const signIn = useAuthSession()
   const [form, setForm] = useState({ name: "", email: "", password: "", confirmPassword: "" })
+  const [role, setRole] = useState<"jobseeker" | "community">("jobseeker")
   // false = signup form, true = enter the code emailed to form.email
   const [verifying, setVerifying] = useState(false)
   const [otp, setOtp] = useState("")
@@ -32,7 +33,7 @@ export default function SignupPage() {
       return
     }
     run(async () => {
-      await postAuth("register", { name: form.name, email: form.email, password: form.password }, "auth:register")
+      await postAuth("register", { name: form.name, email: form.email, password: form.password, role }, "auth:register")
       setOtp("")
       setVerifying(true)
     })
@@ -49,7 +50,28 @@ export default function SignupPage() {
     <AuthShell navAction={{ href: "/login", label: "Sign in" }}>
       {!verifying ? (
         <>
-          <CardHeading title="Create your account" subtitle="Sign up to build your job seeker profile." />
+          <CardHeading
+            title="Create your account"
+            subtitle={role === "community"
+              ? "Sign up to share technical posts with the Neurocruit community."
+              : "Sign up to build your job seeker profile."}
+          />
+          <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+            {([["jobseeker", "Job seeker"], ["community", "Tech community"]] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={role === value}
+                onClick={() => setRole(value)}
+                className={`h-10 rounded-lg text-sm font-semibold transition ${
+                  role === value ? "bg-white text-[#165DD3] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <FormError message={error} />
           <form onSubmit={register} className="flex flex-col gap-3.5">
             <Field

@@ -1,0 +1,116 @@
+// Technology Community data. Users themselves live in the main Neurocruit server (MongoDB);
+// here a user is known by that server's user id.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// A Neurocruit user who has used the community (name copied from the main server)
+model User {
+  id                  String   @id
+  name                String
+  preferredCategories String[] @default([]) @map("preferred_categories")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  profile   CommunityProfile?
+  comments  Comment[]
+  reactions Reaction[]
+  follows   Follow[]
+
+  @@map("users")
+}
+
+// Public profile of anyone who posts or edits it (community members and job seekers)
+model CommunityProfile {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id")
+  name      String
+  headline  String   @default("") @db.VarChar(120)
+  bio       String   @default("") @db.VarChar(2000)
+  expertise String[] @default([])
+  location  String   @default("")
+  website   String   @default("")
+  avatar    String? // path under /uploads
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User     @relation(fields: [userId], references: [id])
+  posts     Post[]
+  followers Follow[]
+
+  @@map("community_profiles")
+}
+
+model Post {
+  id          String   @id @default(uuid()) @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  category    String
+  text        String   @default("") @db.VarChar(5000)
+  attachments Json     @default("[]") // [{ url, kind: image | video | pdf, name, size }]
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  author    CommunityProfile @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reactions Reaction[]
+  comments  Comment[]
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@map("posts")
+}
+
+enum ReactionType {
+  like
+  dislike
+
+  @@map("reaction_type")
+}
+
+// One like or dislike per user per post
+model Reaction {
+  postId String       @map("post_id") @db.Uuid
+  userId String       @map("user_id")
+  type   ReactionType
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([postId, userId])
+  @@map("post_reactions")
+}
+
+// A comment, or a reply when parentId is set (one level of replies)
+model Comment {
+  id        String   @id @default(uuid()) @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id")
+  parentId  String?  @map("parent_id") @db.Uuid
+  text      String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [userId], references: [id])
+  parent  Comment?  @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("Replies")
+
+  @@index([postId, createdAt])
+  @@map("comments")
+}
+
+model Follow {
+  followerId String   @map("follower_id")
+  profileId  String   @map("profile_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  follower User             @relation(fields: [followerId], references: [id])
+  profile  CommunityProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, profileId])
+  @@index([profileId])
+  @@map("follows")
+}

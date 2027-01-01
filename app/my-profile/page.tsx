@@ -32,6 +32,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import Header from "@/components/header"
+import { PreferredTechnologies } from "@/components/community/preferred-technologies"
+import { CommunityProfileCard } from "@/components/community/profile-form"
 import { Mail, MapPin, Phone, Globe, Linkedin, Edit3, Plus, Check, X, Trash2 } from "lucide-react"
 import { Fragment, useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
@@ -750,6 +752,17 @@ export default function MyProfilePage() {
                   </div>
                 </CardContent>
               </Card>
+
+              <Card id="technologies">
+                <CardHeader className="border-b">
+                  <CardTitle>Preferred Technologies</CardTitle>
+                </CardHeader>
+                <CardContent className="pt-6">
+                  <PreferredTechnologies token={(tokenFromStore || localStorage.getItem('token'))!} />
+                </CardContent>
+              </Card>
+
+              <CommunityProfileCard />
 
               <Card>
                 <CardHeader className="border-b">

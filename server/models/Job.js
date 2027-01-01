@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const jobSchema = new mongoose.Schema({
+  // recruit.neurocruit.ai user id (/api/recruiter), or a RecruiterAccount id (/api/recruiter-accounts)
   recruiterId: { type: String, required: true },
   recruiterName: { type: String, trim: true },
   recruiterEmail: { type: String, trim: true },

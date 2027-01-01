@@ -7,6 +7,7 @@ const PasswordReset = require('../models/PasswordReset');
 const PendingRegistration = require('../models/PendingRegistration');
 const auth = require('../middleware/auth');
 const { sendOtpEmail, sendRegistrationOtpEmail } = require('../utils/mailer');
+const { deleteCandidateResume } = require('../utils/recruiter');
 
 const router = express.Router();
 
@@ -18,6 +19,7 @@ router.post('/register', async (req, res) => {
   try {
     const { name, password } = req.body;
     const email = String(req.body.email || '').toLowerCase().trim();
+    const role = req.body.role === 'community' ? 'community' : 'jobseeker';
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -32,7 +34,7 @@ router.post('/register', async (req, res) => {
     // One live signup per email — a new request invalidates the previous one
     await PendingRegistration.findOneAndUpdate(
       { email },
-      { name, email, passwordHash, otpHash, attempts: 0, expiresAt: new Date(Date.now() + OTP_TTL_MS) },
+      { name, email, passwordHash, role, otpHash, attempts: 0, expiresAt: new Date(Date.now() + OTP_TTL_MS) },
       { upsert: true, new: true }
     );
 
@@ -81,12 +83,16 @@ router.post('/register/verify-otp', async (req, res) => {
       email: record.email,
       password: record.passwordHash,
       availability: 1,
+      role: record.role || 'jobseeker',
       createdAt: new Date()
     });
     const savedUser = await User.findById(inserted.insertedId);
 
-    const profile = new Profile({ user: savedUser._id, fullName: savedUser.name, email: savedUser.email });
-    await profile.save();
+    // Community members get their community profile from the community service on first use
+    if (savedUser.role !== 'community') {
+      const profile = new Profile({ user: savedUser._id, fullName: savedUser.name, email: savedUser.email });
+      await profile.save();
+    }
 
     await PendingRegistration.deleteOne({ _id: record._id });
 
@@ -99,7 +105,7 @@ router.post('/register/verify-otp', async (req, res) => {
     res.status(201).json({
       message: 'Email verified successfully',
       token,
-      user: { id: savedUser._id, name: savedUser.name, email: savedUser.email, availability: savedUser.availability }
+      user: { id: savedUser._id, name: savedUser.name, email: savedUser.email, availability: savedUser.availability, role: savedUser.role }
     });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -133,7 +139,7 @@ router.post('/login', async (req, res) => {
     res.json({
       message: 'Login successful',
       token,
-      user: { id: user._id, name: user.name, email: user.email, availability: user.availability }
+      user: { id: user._id, name: user.name, email: user.email, availability: user.availability, role: user.role }
     });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -153,9 +159,77 @@ router.get('/me', auth, async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        availability: user.availability
+        availability: user.availability,
+        role: user.role
       }
     });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// Change the signed-in user's name (the community service calls this when a member renames their profile)
+router.put('/me', auth, async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) {
+      return res.status(400).json({ message: 'Name is required' });
+    }
+    const user = await User.findByIdAndUpdate(req.user._id, { name }, { new: true });
+    res.json({
+      user: { id: user._id, name: user.name, email: user.email, availability: user.availability, role: user.role }
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// Change password: the user confirms their current one
+router.put('/password', auth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!(await req.user.comparePassword(String(currentPassword || '')))) {
+      return res.status(400).json({ message: 'Current password is incorrect' });
+    }
+    if (!newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+    req.user.password = String(newPassword);
+    await req.user.save();
+    res.json({ message: 'Password updated successfully' });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// Delete account: the user confirms with their password. Their resume leaves the recruiter talent pool and
+// the community service deletes their Technology Community data first; if either fails the account stays,
+// so they can try again.
+router.delete('/me', auth, async (req, res) => {
+  try {
+    if (!(await req.user.comparePassword(String(req.body.password || '')))) {
+      return res.status(400).json({ message: 'Password is incorrect' });
+    }
+    const userId = req.user._id;
+    const profile = await Profile.findOne({ user: userId });
+    if ((profile?.resume?.filename || profile?.resumeProfileId) && !(await deleteCandidateResume(userId))) {
+      return res.status(502).json({ message: "We couldn't remove your resume right now. Please try again later." });
+    }
+    try {
+      const communityApi = process.env.COMMUNITY_API_URL || 'http://localhost:5002';
+      const response = await fetch(`${communityApi}/api/community/account`, {
+        method: 'DELETE',
+        headers: { Authorization: req.header('Authorization') },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+    } catch (err) {
+      console.error('Community service account delete failed:', err.message);
+      return res.status(502).json({ message: "We couldn't delete your Technology Community posts right now. Please try again later." });
+    }
+    await Profile.deleteMany({ user: userId });
+    await User.deleteOne({ _id: userId });
+    res.json({ message: 'Your account has been deleted' });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }

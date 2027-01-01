@@ -5,6 +5,7 @@ const dotenv = require('dotenv');
 const authRoutes = require('./routes/auth');
 const profileRoutes = require('./routes/profile');
 const recruiterRoutes = require('./routes/recruiter');
+const recruiterAccountRoutes = require('./routes/recruiterAccounts');
 const jobRoutes = require('./routes/jobs');
 const scheduleOldJobCleanup = require('./cron/delete-old-jobs');
 
@@ -24,6 +25,7 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/neurocrui
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/recruiter', recruiterRoutes);
+app.use('/api/recruiter-accounts', recruiterAccountRoutes);
 app.use('/api/jobs', jobRoutes);
 
 scheduleOldJobCleanup();

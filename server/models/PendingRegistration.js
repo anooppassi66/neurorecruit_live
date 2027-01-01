@@ -17,6 +17,11 @@ const pendingRegistrationSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  role: {
+    type: String,
+    enum: ['jobseeker', 'community'],
+    default: 'jobseeker'
+  },
   otpHash: {
     type: String,
     required: true

@@ -1,6 +1,6 @@
  import { createSlice, PayloadAction } from "@reduxjs/toolkit"
  
- type User = { id: string; name: string; email: string } | null
+ type User = { id: string; name: string; email: string; role?: "jobseeker" | "community" } | null
  
  type AuthState = {
    token: string | null

@@ -22,6 +22,12 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 1
   },
+  // 'jobseeker' uses the job-seeker pages; 'community' posts on Technical Posts
+  role: {
+    type: String,
+    enum: ['jobseeker', 'community'],
+    default: 'jobseeker'
+  },
   createdAt: {
     type: Date,
     default: Date.now
